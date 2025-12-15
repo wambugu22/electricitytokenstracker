@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electricity Token Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div class="max-w-4xl mx-auto p-4">
+        <!-- Header -->
+        <div class="bg-white rounded-2xl shadow-xl p-6 mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2 flex items-center gap-2">
+                ⚡ Electricity Token Tracker
+            </h1>
+            <p class="text-gray-600">Track your monthly electricity purchases and usage</p>
+        </div>
+
+        <!-- Monthly Summary -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-2xl">💵</span>
+                    <h3 class="text-sm font-semibold text-gray-600">Total Spent</h3>
+                </div>
+                <p class="text-2xl font-bold text-gray-800" id="totalSpent">KSh 0</p>
+                <p class="text-xs text-gray-500 mt-1" id="currentMonth"></p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-2xl">⚡</span>
+                    <h3 class="text-sm font-semibold text-gray-600">Tokens Used</h3>
+                </div>
+                <p class="text-2xl font-bold text-gray-800" id="totalTokens">0 kWh</p>
+                <p class="text-xs text-gray-500 mt-1" id="purchaseCount">0 purchases</p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-2xl">📊</span>
+                    <h3 class="text-sm font-semibold text-gray-600">Daily Average</h3>
+                </div>
+                <p class="text-2xl font-bold text-gray-800" id="dailyAvg">0 kWh</p>
+                <p class="text-xs text-gray-500 mt-1">per day this month</p>
+            </div>
+        </div>
+
+        <!-- Add Purchase Form -->
+        <div class="bg-white rounded-xl shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Add New Purchase</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <input
+                    type="number"
+                    id="amount"
+                    placeholder="Amount (KSh)"
+                    class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <input
+                    type="number"
+                    id="tokens"
+                    placeholder="Tokens (kWh)"
+                    class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <input
+                    type="date"
+                    id="date"
+                    class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <button
+                    onclick="addPurchase()"
+                    class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
+                >
+                    ➕ Add
+                </button>
+            </div>
+        </div>
+
+        <!-- Purchase History -->
+        <div class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Purchase History</h2>
+            <div id="purchaseList" class="space-y-2">
+                <p class="text-gray-500 text-center py-8">No purchases recorded yet. Add your first one above!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize date to today
+        document.getElementById('date').valueAsDate = new Date();
+
+        // Load purchases from localStorage
+        function loadPurchases() {
+            const saved = localStorage.getItem('electricity-purchases');
+            return saved ? JSON.parse(saved) : [];
+        }
+
+        // Save purchases to localStorage
+        function savePurchases(purchases) {
+            localStorage.setItem('electricity-purchases', JSON.stringify(purchases));
+        }
+
+        // Add new purchase
+        function addPurchase() {
+            const amount = parseFloat(document.getElementById('amount').value);
+            const tokens = parseFloat(document.getElementById('tokens').value);
+            const date = document.getElementById('date').value;
+
+            if (!amount || !tokens || !date) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            const purchases = loadPurchases();
+            purchases.push({
+                id: Date.now(),
+                amount: amount,
+                tokens: tokens,
+                date: date
+            });
+
+            purchases.sort((a, b) => new Date(b.date) - new Date(a.date));
+            savePurchases(purchases);
+
+            // Clear form
+            document.getElementById('amount').value = '';
+            document.getElementById('tokens').value = '';
+            document.getElementById('date').valueAsDate = new Date();
+
+            updateDisplay();
+        }
+
+        // Delete purchase
+        function deletePurchase(id) {
+            const purchases = loadPurchases();
+            const filtered = purchases.filter(p => p.id !== id);
+            savePurchases(filtered);
+            updateDisplay();
+        }
+
+        // Calculate monthly statistics
+        function getMonthlyStats() {
+            const purchases = loadPurchases();
+            const now = new Date();
+            const currentMonth = now.getMonth();
+            const currentYear = now.getFullYear();
+
+            const monthlyPurchases = purchases.filter(p => {
+                const purchaseDate = new Date(p.date);
+                return purchaseDate.getMonth() === currentMonth && 
+                       purchaseDate.getFullYear() === currentYear;
+            });
+
+            const totalAmount = monthlyPurchases.reduce((sum, p) => sum + p.amount, 0);
+            const totalTokens = monthlyPurchases.reduce((sum, p) => sum + p.tokens, 0);
+            const daysInMonth = now.getDate();
+            const avgTokensPerDay = daysInMonth > 0 ? totalTokens / daysInMonth : 0;
+
+            return {
+                totalAmount,
+                totalTokens,
+                avgTokensPerDay,
+                count: monthlyPurchases.length
+            };
+        }
+
+        // Update the display
+        function updateDisplay() {
+            const stats = getMonthlyStats();
+            const purchases = loadPurchases();
+            const now = new Date();
+            const monthName = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+            // Update stats
+            document.getElementById('totalSpent').textContent = `KSh ${stats.totalAmount.toLocaleString()}`;
+            document.getElementById('totalTokens').textContent = `${stats.totalTokens.toFixed(1)} kWh`;
+            document.getElementById('dailyAvg').textContent = `${stats.avgTokensPerDay.toFixed(1)} kWh`;
+            document.getElementById('purchaseCount').textContent = `${stats.count} purchases`;
+            document.getElementById('currentMonth').textContent = monthName;
+
+            // Update purchase list
+            const listElement = document.getElementById('purchaseList');
+            
+            if (purchases.length === 0) {
+                listElement.innerHTML = '<p class="text-gray-500 text-center py-8">No purchases recorded yet. Add your first one above!</p>';
+            } else {
+                listElement.innerHTML = purchases.map(p => {
+                    const date = new Date(p.date);
+                    const formattedDate = date.toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric'
+                    });
+                    
+                    return `
+                        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                            <div class="flex items-center gap-4">
+                                <span class="text-gray-400">📅</span>
+                                <div>
+                                    <p class="font-semibold text-gray-800">${formattedDate}</p>
+                                    <p class="text-sm text-gray-600">KSh ${p.amount.toLocaleString()} → ${p.tokens} kWh</p>
+                                </div>
+                            </div>
+                            <button
+                                onclick="deletePurchase(${p.id})"
+                                class="text-red-500 hover:text-red-700 p-2 hover:bg-red-50 rounded-lg transition-colors"
+                            >
+                                🗑️
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // Initial display update
+        updateDisplay();
+    </script>
+</body>
+</html>
